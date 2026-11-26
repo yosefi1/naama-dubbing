@@ -1,8 +1,8 @@
 {
-  "name": "naama-ben-yosef",
+  "name": "naama-dubbing",
   "version": "1.0.0",
   "private": true,
-  "description": "נעמה בן יוסף — דיבוב ואנימציה",
+  "description": "נעמה — דיבוב ואנימציה",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
