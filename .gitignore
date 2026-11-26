@@ -42,3 +42,6 @@ next-env.d.ts
 
 # source recordings (canonical copies live in public/demos)
 /Records/
+
+.vercel
+.env*

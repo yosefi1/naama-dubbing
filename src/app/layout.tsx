@@ -35,6 +35,11 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
+        {/* Preload carousel world backgrounds for fast swaps */}
+        <link rel="preload" as="image" href="/art/bg-ice.png" />
+        <link rel="preload" as="image" href="/art/bg-candy.png" />
+        <link rel="preload" as="image" href="/art/bg-ocean.png" />
+        <link rel="preload" as="image" href="/art/bg-lantern.png" />
       </head>
       <body className="min-h-screen antialiased">{children}</body>
     </html>

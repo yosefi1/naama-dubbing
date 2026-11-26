@@ -40,7 +40,8 @@ export function Hero() {
       />
 
       <div className="relative z-10 mx-auto w-full max-w-6xl px-5">
-        <div className="max-w-2xl">
+        {/* Physical left shift (works regardless of RTL) */}
+        <div className="max-w-2xl -translate-x-8 sm:-translate-x-14 md:-translate-x-24 lg:-translate-x-36 xl:-translate-x-44">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -100,14 +101,14 @@ export function Hero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8, duration: 0.7 }}
-            className="mt-10"
+            className="mt-10 -translate-x-8 md:-translate-x-16 lg:-translate-x-24"
           >
             <a
               href="#demos"
-              className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-gold px-7 py-3.5 text-lg font-medium text-night shadow-lantern transition hover:scale-[1.03]"
+              className="group relative inline-flex items-center gap-3 rounded-full bg-gold px-7 py-3.5 text-lg font-medium text-night shadow-lantern transition hover:scale-[1.03]"
             >
               <span className="relative grid h-8 w-8 place-items-center rounded-full bg-night/10">
-                <span className="absolute inset-0 animate-pulse-ring rounded-full bg-night/20" />
+                <span className="pointer-events-none absolute inset-0 animate-pulse-ring rounded-full bg-night/20" />
                 ▶
               </span>
               צפו בקטעי הדיבוב

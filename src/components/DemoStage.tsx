@@ -39,9 +39,30 @@ const themes: Record<
 export function DemoStage() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [bgsReady, setBgsReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const demo = demos[index];
   const theme = themes[demo.id] ?? themes.elsa;
+
+  // Preload all carousel backgrounds once so swaps feel instant
+  useEffect(() => {
+    let cancelled = false;
+    const loaders = demos.map(
+      (item) =>
+        new Promise<void>((resolve) => {
+          const img = new window.Image();
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+          img.src = item.bgSrc;
+        }),
+    );
+    Promise.all(loaders).then(() => {
+      if (!cancelled) setBgsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const go = useCallback(
     (dir: -1 | 1) => {
@@ -54,7 +75,7 @@ export function DemoStage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") go(1); // RTL: left arrow = next visually?
+      if (e.key === "ArrowLeft") go(1);
       if (e.key === "ArrowRight") go(-1);
     };
     window.addEventListener("keydown", onKey);
@@ -90,32 +111,43 @@ export function DemoStage() {
       id="demos"
       className="relative flex min-h-[100svh] items-center overflow-hidden py-20"
     >
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={demo.id + "-bg"}
-          initial={{ opacity: 0, scale: 1.06 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.7 }}
-          className="absolute inset-0"
-        >
-          <Image
-            src={demo.bgSrc}
-            alt=""
-            fill
-            priority
-            className="object-cover object-center"
-            sizes="100vw"
-          />
-          <div className={`absolute inset-0 bg-gradient-to-b ${theme.overlay}`} />
+      {/* Keep every background mounted — only fade opacity. Avoids reload lag. */}
+      {demos.map((item) => {
+        const itemTheme = themes[item.id] ?? themes.elsa;
+        const active = item.id === demo.id;
+        return (
           <div
-            className="absolute inset-0"
-            style={{
-              background: `radial-gradient(ellipse at 50% 40%, ${theme.glow}, transparent 55%)`,
-            }}
-          />
-        </motion.div>
-      </AnimatePresence>
+            key={item.id + "-bg"}
+            className={`absolute inset-0 transition-opacity duration-500 ease-out ${
+              active ? "opacity-100" : "opacity-0"
+            }`}
+            aria-hidden={!active}
+          >
+            <Image
+              src={item.bgSrc}
+              alt=""
+              fill
+              priority={item.id === demos[0].id}
+              loading={item.id === demos[0].id ? "eager" : "eager"}
+              className="object-cover object-center"
+              sizes="100vw"
+              quality={75}
+            />
+            <div
+              className={`absolute inset-0 bg-gradient-to-b ${itemTheme.overlay}`}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `radial-gradient(ellipse at 50% 40%, ${itemTheme.glow}, transparent 55%)`,
+              }}
+            />
+          </div>
+        );
+      })}
+      {!bgsReady && (
+        <div className="pointer-events-none absolute inset-0 bg-night/20" aria-hidden />
+      )}
 
       <PixieDust count={22} className="opacity-70" />
 
