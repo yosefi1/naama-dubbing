@@ -39,7 +39,7 @@ export function CartoonOrnaments() {
       </motion.div>
 
       <motion.div
-        className="absolute bottom-[18%] -right-6 hidden opacity-50 2xl:block"
+        className="absolute bottom-[26%] right-10 hidden opacity-80 lg:block"
         animate={{ rotate: [0, 360] }}
         transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
       >

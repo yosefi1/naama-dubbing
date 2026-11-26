@@ -44,17 +44,19 @@ export function DemoStage() {
   const demo = demos[index];
   const theme = themes[demo.id] ?? themes.elsa;
 
-  // Preload all carousel backgrounds once so swaps feel instant
+  // Preload carousel backgrounds + clip posters so frames never flash blank
   useEffect(() => {
     let cancelled = false;
-    const loaders = demos.map(
-      (item) =>
-        new Promise<void>((resolve) => {
-          const img = new window.Image();
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-          img.src = item.bgSrc;
-        }),
+    const loaders = demos.flatMap((item) =>
+      [item.bgSrc, item.clipPoster].map(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const img = new window.Image();
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = src;
+          }),
+      ),
     );
     Promise.all(loaders).then(() => {
       if (!cancelled) setBgsReady(true);
@@ -208,22 +210,30 @@ export function DemoStage() {
                   poster={demo.clipPoster}
                   className="h-full w-full object-cover"
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   controls={playing}
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
                   onEnded={() => setPlaying(false)}
                 />
 
+                {/* Explicit frame overlay — video poster alone can flash blank (esp. Elsa) */}
                 {!playing && (
                   <button
                     type="button"
                     onClick={togglePlay}
                     aria-label={`נגן את ${demo.title}`}
-                    className="absolute inset-0 grid place-items-center bg-gradient-to-t from-night/70 via-night/25 to-transparent"
+                    className="absolute inset-0 grid place-items-center"
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={demo.clipPoster}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-night/70 via-night/25 to-transparent" />
                     <span
-                      className="relative grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern transition hover:scale-110 md:h-20 md:w-20"
+                      className="relative z-10 grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern transition hover:scale-110 md:h-20 md:w-20"
                       style={{ backgroundColor: demo.accent }}
                     >
                       <span

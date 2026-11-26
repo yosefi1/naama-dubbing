@@ -38,7 +38,7 @@ export const demos: Demo[] = [
     duration: "קטע",
     description: "דיבוב לעברית של אלזה — נוכחות מלכותית, רגש וכוח שקטים.",
     videoSrc: "/demos/elsa.mp4",
-    clipPoster: "/demos/elsa-poster.jpg?v=2",
+    clipPoster: "/demos/elsa-poster.jpg?v=3",
     posterSrc: "/art/mood-ice.png",
     portraitSrc: "/art/portrait-ice.png",
     bgSrc: "/art/bg-ice.png",
