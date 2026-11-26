@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --night: #071525;
+  --deep: #0f2a44;
+  --ink: #122033;
+  --horizon: #c45c48;
+  --coral: #e07a5f;
+  --gold: #f0d078;
+  --cream: #fff6eb;
+  --mist: #a8c5d4;
+  --seafoam: #5eb3a8;
+  --blush: #f4c4b8;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 18px;
+}
+
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: Nunito, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(240, 208, 120, 0.45);
+  color: var(--night);
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .film-grain {
+    position: relative;
+  }
+
+  .film-grain::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .story-outline {
+    text-shadow:
+      0 2px 0 rgba(7, 21, 37, 0.15),
+      0 18px 40px rgba(7, 21, 37, 0.25);
+  }
+
+  .gold-shimmer {
+    background: linear-gradient(
+      110deg,
+      #f0d078 0%,
+      #fff6eb 25%,
+      #f0d078 50%,
+      #e8b84a 75%,
+      #f0d078 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 8s linear infinite;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0f2a44;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #f0d078, #c45c48);
+  border-radius: 999px;
+}

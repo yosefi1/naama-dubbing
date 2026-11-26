@@ -1,0 +1,38 @@
+{
+  "name": "naama-ben-yosef",
+  "version": "1.0.0",
+  "private": true,
+  "description": "נעמה בן יוסף — דיבוב ואנימציה",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "keywords": [
+    "voice-acting",
+    "dubbing",
+    "portfolio",
+    "naama"
+  ],
+  "author": "Naama",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "framer-motion": "^14.14.0",
+    "next": "^15.5.29",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.3.2",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.7.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.8.2"
+  }
+}
