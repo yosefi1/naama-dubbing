@@ -1,11 +1,12 @@
-# Local full-quality copies — served from Vercel Blob in production
+# Large local demos (>100MB) — served from Vercel Blob in production
 public/demos/maleficent.mp4
 public/demos/atlantis.mp4
 public/demos/mother-gothel.mp4
 public/demos/owl-house.mp4
+public/demos/web/
 
-# Source / archives
-PART 2/
-Records/
-wetransfer_mp4_2026-12-12_1613.zip
+# Source / archives (must match folder names with spaces)
+PART 2
+Records
+wetransfer*.zip
 *.zip
