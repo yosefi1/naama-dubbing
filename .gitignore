@@ -42,6 +42,14 @@ next-env.d.ts
 
 # source recordings (canonical copies live in public/demos)
 /Records/
+/PART 2/
+
+# oversized raw demos — keep local; deploy via Blob/external host if needed
+# (GitHub blocks files >100MB)
+/public/demos/maleficent.mp4
+/public/demos/atlantis.mp4
+/public/demos/mother-gothel.mp4
+/public/demos/owl-house.mp4
 
 .vercel
 .env*

@@ -10,6 +10,42 @@ const themes: Record<
   string,
   { overlay: string; glow: string; particle: string; label: string }
 > = {
+  maleficent: {
+    overlay: "from-[#1a0a28]/85 via-[#3a1850]/55 to-[#5a2060]/60",
+    glow: "rgba(183,148,246,0.35)",
+    particle: "#d8b4fe",
+    label: "הקללה",
+  },
+  "mother-gothel": {
+    overlay: "from-[#2a1018]/85 via-[#5a2830]/50 to-[#8b4a3c]/55",
+    glow: "rgba(196,92,72,0.35)",
+    particle: "#f4c4b8",
+    label: "המגדל",
+  },
+  atlantis: {
+    overlay: "from-[#042a32]/85 via-[#0d4a52]/55 to-[#1a6b6a]/60",
+    glow: "rgba(94,179,168,0.35)",
+    particle: "#7fd4c8",
+    label: "האימפריה האבודה",
+  },
+  "owl-house": {
+    overlay: "from-[#2a1840]/80 via-[#4a2a28]/50 to-[#8b5a20]/55",
+    glow: "rgba(240,160,96,0.35)",
+    particle: "#f0d078",
+    label: "האיים הרותחים",
+  },
+  "olaf-anna": {
+    overlay: "from-[#0a2740]/85 via-[#123a5c]/55 to-[#1a4a6e]/70",
+    glow: "rgba(158,201,232,0.35)",
+    particle: "#cfe8ff",
+    label: "ארנדל",
+  },
+  cuphead: {
+    overlay: "from-[#4a1530]/80 via-[#7a2a45]/50 to-[#c45c68]/55",
+    glow: "rgba(224,122,95,0.35)",
+    particle: "#ffb3c7",
+    label: "האי של הדיו",
+  },
   elsa: {
     overlay: "from-[#0a2740]/85 via-[#123a5c]/55 to-[#1a4a6e]/70",
     glow: "rgba(158,201,232,0.35)",
