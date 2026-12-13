@@ -75,12 +75,14 @@ const themes: Record<
 export function DemoStage() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [bgsReady, setBgsReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const demo = demos[index];
   const theme = themes[demo.id] ?? themes.elsa;
+  const isFirst = index === 0;
+  const isLast = index === demos.length - 1;
 
-  // Preload carousel backgrounds + clip posters so frames never flash blank
   useEffect(() => {
     let cancelled = false;
     const loaders = demos.flatMap((item) =>
@@ -102,14 +104,16 @@ export function DemoStage() {
     };
   }, []);
 
-  const go = useCallback(
-    (dir: -1 | 1) => {
-      setPlaying(false);
-      videoRef.current?.pause();
-      setIndex((prev) => (prev + dir + demos.length) % demos.length);
-    },
-    [],
-  );
+  const go = useCallback((dir: -1 | 1) => {
+    setPlaying(false);
+    setLoading(false);
+    videoRef.current?.pause();
+    setIndex((prev) => {
+      const next = prev + dir;
+      if (next < 0 || next >= demos.length) return prev;
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -124,23 +128,67 @@ export function DemoStage() {
     const video = videoRef.current;
     if (!video) return;
     video.pause();
-    video.currentTime = 0;
+    video.removeAttribute("src");
+    video.load();
+    video.src = demo.videoSrc;
+    video.load();
     setPlaying(false);
+    setLoading(false);
+  }, [index, demo.videoSrc]);
+
+  // Warm the next clip in the background (metadata only)
+  useEffect(() => {
+    const next = demos[index + 1];
+    if (!next) return;
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.as = "video";
+    link.href = next.videoSrc;
+    document.head.appendChild(link);
+    return () => {
+      link.remove();
+    };
   }, [index]);
 
   const togglePlay = async () => {
     const video = videoRef.current;
     if (!video) return;
+
     if (!video.paused) {
       video.pause();
       setPlaying(false);
       return;
     }
+
+    setLoading(true);
     try {
+      if (video.readyState < 2) {
+        await new Promise<void>((resolve, reject) => {
+          const onReady = () => {
+            cleanup();
+            resolve();
+          };
+          const onError = () => {
+            cleanup();
+            reject(new Error("video load failed"));
+          };
+          const cleanup = () => {
+            video.removeEventListener("canplay", onReady);
+            video.removeEventListener("loadeddata", onReady);
+            video.removeEventListener("error", onError);
+          };
+          video.addEventListener("canplay", onReady);
+          video.addEventListener("loadeddata", onReady);
+          video.addEventListener("error", onError);
+          video.load();
+        });
+      }
       await video.play();
       setPlaying(true);
     } catch {
       setPlaying(false);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -149,7 +197,6 @@ export function DemoStage() {
       id="demos"
       className="relative flex min-h-[100svh] items-center overflow-hidden py-20"
     >
-      {/* Keep every background mounted — only fade opacity. Avoids reload lag. */}
       {demos.map((item) => {
         const itemTheme = themes[item.id] ?? themes.elsa;
         const active = item.id === demo.id;
@@ -166,7 +213,7 @@ export function DemoStage() {
               alt=""
               fill
               priority={item.id === demos[0].id}
-              loading={item.id === demos[0].id ? "eager" : "eager"}
+              loading="eager"
               className="object-cover object-center"
               sizes="100vw"
               quality={75}
@@ -189,20 +236,29 @@ export function DemoStage() {
 
       <PixieDust count={22} className="opacity-70" />
 
-      {/* Side arrows */}
       <button
         type="button"
         onClick={() => go(-1)}
+        disabled={isFirst}
         aria-label="הקטע הקודם"
-        className="absolute right-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-cream/30 bg-night/40 text-2xl text-cream backdrop-blur-md transition hover:border-gold hover:bg-night/60 hover:text-gold md:right-8 md:h-14 md:w-14"
+        className={`absolute right-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border text-2xl backdrop-blur-md transition md:right-8 md:h-14 md:w-14 ${
+          isFirst
+            ? "cursor-not-allowed border-cream/10 bg-night/20 text-cream/25"
+            : "border-cream/30 bg-night/40 text-cream hover:border-gold hover:bg-night/60 hover:text-gold"
+        }`}
       >
         ›
       </button>
       <button
         type="button"
         onClick={() => go(1)}
+        disabled={isLast}
         aria-label="הקטע הבא"
-        className="absolute left-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-cream/30 bg-night/40 text-2xl text-cream backdrop-blur-md transition hover:border-gold hover:bg-night/60 hover:text-gold md:left-8 md:h-14 md:w-14"
+        className={`absolute left-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border text-2xl backdrop-blur-md transition md:left-8 md:h-14 md:w-14 ${
+          isLast
+            ? "cursor-not-allowed border-cream/10 bg-night/20 text-cream/25"
+            : "border-cream/30 bg-night/40 text-cream hover:border-gold hover:bg-night/60 hover:text-gold"
+        }`}
       >
         ‹
       </button>
@@ -214,7 +270,7 @@ export function DemoStage() {
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.98 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.45 }}
             className="relative w-full"
           >
             <div className="mb-6 text-center md:mb-8">
@@ -230,6 +286,9 @@ export function DemoStage() {
               <p className="mt-2 text-lg text-cream/70">
                 {demo.character} — {demo.project}
               </p>
+              <p className="mt-3 font-accent text-sm text-cream/45">
+                {index + 1} / {demos.length}
+              </p>
             </div>
 
             <div
@@ -241,24 +300,26 @@ export function DemoStage() {
               <div className="relative aspect-video bg-night">
                 <video
                   ref={videoRef}
-                  key={demo.videoSrc}
-                  src={demo.videoSrc}
-                  poster={demo.clipPoster}
                   className="h-full w-full object-cover"
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   controls={playing}
+                  onWaiting={() => setLoading(true)}
+                  onPlaying={() => {
+                    setLoading(false);
+                    setPlaying(true);
+                  }}
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
                   onEnded={() => setPlaying(false)}
                 />
 
-                {/* Explicit frame overlay — video poster alone can flash blank (esp. Elsa) */}
-                {!playing && (
+                {(!playing || loading) && (
                   <button
                     type="button"
                     onClick={togglePlay}
-                    aria-label={`נגן את ${demo.title}`}
+                    disabled={loading}
+                    aria-label={loading ? "טוען..." : `נגן את ${demo.title}`}
                     className="absolute inset-0 grid place-items-center"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -269,15 +330,26 @@ export function DemoStage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-night/70 via-night/25 to-transparent" />
                     <span
-                      className="relative z-10 grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern transition hover:scale-110 md:h-20 md:w-20"
+                      className="relative z-10 grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern md:h-20 md:w-20"
                       style={{ backgroundColor: demo.accent }}
                     >
-                      <span
-                        className="absolute inset-0 animate-pulse-ring rounded-full opacity-50"
-                        style={{ backgroundColor: demo.accent }}
-                      />
-                      <span className="relative ps-1">▶</span>
+                      {loading ? (
+                        <span className="h-7 w-7 animate-spin rounded-full border-2 border-night/30 border-t-night" />
+                      ) : (
+                        <>
+                          <span
+                            className="absolute inset-0 animate-pulse-ring rounded-full opacity-50"
+                            style={{ backgroundColor: demo.accent }}
+                          />
+                          <span className="relative ps-1">▶</span>
+                        </>
+                      )}
                     </span>
+                    {loading && (
+                      <span className="absolute bottom-5 z-10 rounded-full bg-night/60 px-4 py-1.5 text-sm text-cream backdrop-blur-sm">
+                        טוען את הקטע...
+                      </span>
+                    )}
                   </button>
                 )}
               </div>
@@ -288,68 +360,7 @@ export function DemoStage() {
             </p>
           </motion.div>
         </AnimatePresence>
-
-        {/* Dots */}
-        <div className="mt-8 flex items-center gap-2">
-          {demos.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={item.title}
-              onClick={() => {
-                setPlaying(false);
-                setIndex(i);
-              }}
-              className={`h-2.5 rounded-full transition-all ${
-                i === index ? "w-8 bg-gold" : "w-2.5 bg-cream/35 hover:bg-cream/60"
-              }`}
-            />
-          ))}
-        </div>
-
-        <DemoThumbStrip
-          activeId={demo.id}
-          onSelect={(i) => {
-            setPlaying(false);
-            setIndex(i);
-          }}
-        />
       </div>
     </section>
-  );
-}
-
-function DemoThumbStrip({
-  activeId,
-  onSelect,
-}: {
-  activeId: string;
-  onSelect: (index: number) => void;
-}) {
-  return (
-    <div className="mt-8 flex w-full max-w-3xl gap-3 overflow-x-auto pb-1">
-      {demos.map((item, i) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => onSelect(i)}
-          className={`relative h-16 w-28 shrink-0 overflow-hidden rounded-xl border transition md:h-20 md:w-36 ${
-            item.id === activeId
-              ? "border-gold shadow-lantern"
-              : "border-cream/20 opacity-70 hover:opacity-100"
-          }`}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={item.clipPoster}
-            alt={item.title}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <span className="absolute inset-x-0 bottom-0 bg-night/70 px-1 py-1 text-center text-xs text-cream md:text-sm">
-            {item.title}
-          </span>
-        </button>
-      ))}
-    </div>
   );
 }
