@@ -74,7 +74,8 @@ const themes: Record<
 
 export function DemoStage() {
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  /** Poster+play gate — only before first play on this slide (never during buffer stalls). */
+  const [showGate, setShowGate] = useState(true);
   const [buffering, setBuffering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bgsReady, setBgsReady] = useState(false);
@@ -106,10 +107,11 @@ export function DemoStage() {
   }, []);
 
   const go = useCallback((dir: -1 | 1) => {
-    setPlaying(false);
+    const video = videoRef.current;
+    video?.pause();
+    setShowGate(true);
     setBuffering(false);
     setError(null);
-    videoRef.current?.pause();
     setIndex((prev) => {
       const next = prev + dir;
       if (next < 0 || next >= demos.length) return prev;
@@ -126,36 +128,30 @@ export function DemoStage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [go]);
 
+  // Keep <video> mounted; only swap src when the slide changes.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    setPlaying(false);
+    setShowGate(true);
     setBuffering(false);
     setError(null);
     video.pause();
+    video.removeAttribute("src");
+    video.load();
     video.src = demo.videoSrc;
     video.load();
   }, [index, demo.videoSrc]);
 
-  const togglePlay = async () => {
+  const startPlayback = async () => {
     const video = videoRef.current;
     if (!video) return;
-
-    if (!video.paused) {
-      video.pause();
-      setPlaying(false);
-      setBuffering(false);
-      return;
-    }
-
     setError(null);
     setBuffering(true);
     try {
-      // Let the browser buffer & start — do not re-call load() or wait forever.
       await video.play();
-      setPlaying(true);
+      setShowGate(false);
     } catch (err) {
-      setPlaying(false);
+      setShowGate(true);
       setError("לא הצלחנו לנגן את הקטע. נסי שוב.");
       console.error("video.play failed", demo.videoSrc, err);
     } finally {
@@ -207,7 +203,6 @@ export function DemoStage() {
 
       <PixieDust count={22} className="opacity-70" />
 
-      {/* RTL: next on the left (←), previous on the right (→) */}
       <button
         type="button"
         onClick={() => go(-1)}
@@ -238,116 +233,120 @@ export function DemoStage() {
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-5">
         <AnimatePresence mode="wait">
           <motion.div
-            key={demo.id + "-stage"}
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, scale: 0.98 }}
-            transition={{ duration: 0.45 }}
-            className="relative w-full"
+            key={demo.id + "-meta"}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35 }}
+            className="mb-6 w-full text-center md:mb-8"
           >
-            <div className="mb-6 text-center md:mb-8">
-              <p
-                className="font-accent text-sm uppercase tracking-[0.35em]"
-                style={{ color: demo.accent }}
-              >
-                {theme.label}
-              </p>
-              <h2 className="mt-2 font-display text-5xl text-cream md:text-6xl">
-                {demo.title}
-              </h2>
-              <p className="mt-2 text-lg text-cream/70">
-                {demo.character} — {demo.project}
-              </p>
-              <p className="mt-3 font-accent text-sm text-cream/45">
-                {index + 1} / {demos.length}
-              </p>
-            </div>
-
-            <div
-              className="relative overflow-hidden rounded-[1.75rem] border border-cream/20 md:rounded-[2rem]"
-              style={{
-                boxShadow: `0 30px 80px rgba(0,0,0,0.45), 0 0 60px ${theme.glow}`,
-              }}
+            <p
+              className="font-accent text-sm uppercase tracking-[0.35em]"
+              style={{ color: demo.accent }}
             >
-              <div className="relative aspect-video bg-night">
-                <video
-                  ref={videoRef}
-                  className="h-full w-full object-cover"
-                  playsInline
-                  preload="auto"
-                  controls={playing}
-                  poster={demo.clipPoster}
-                  onWaiting={() => setBuffering(true)}
-                  onPlaying={() => {
-                    setBuffering(false);
-                    setPlaying(true);
-                    setError(null);
-                  }}
-                  onCanPlay={() => setBuffering(false)}
-                  onPlay={() => setPlaying(true)}
-                  onPause={() => {
-                    setPlaying(false);
-                    setBuffering(false);
-                  }}
-                  onEnded={() => {
-                    setPlaying(false);
-                    setBuffering(false);
-                  }}
-                  onError={() => {
-                    setPlaying(false);
-                    setBuffering(false);
-                    setError("שגיאה בטעינת הסרטון.");
-                  }}
-                />
+              {theme.label}
+            </p>
+            <h2 className="mt-2 font-display text-5xl text-cream md:text-6xl">
+              {demo.title}
+            </h2>
+            <p className="mt-2 text-lg text-cream/70">
+              {demo.character} — {demo.project}
+            </p>
+            <p className="mt-3 font-accent text-sm text-cream/45">
+              {index + 1} / {demos.length}
+            </p>
+          </motion.div>
+        </AnimatePresence>
 
-                {/* Big play only when paused — never cover a playing video with the poster */}
-                {!playing && (
-                  <button
-                    type="button"
-                    onClick={togglePlay}
-                    aria-label={`נגן את ${demo.title}`}
-                    className="absolute inset-0 grid place-items-center"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={demo.clipPoster}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-night/70 via-night/25 to-transparent" />
-                    <span
-                      className="relative z-10 grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern md:h-20 md:w-20"
-                      style={{ backgroundColor: demo.accent }}
-                    >
+        {/* Video stays mounted outside AnimatePresence so playback is never torn down */}
+        <div
+          className="relative w-full overflow-hidden rounded-[1.75rem] border border-cream/20 md:rounded-[2rem]"
+          style={{
+            boxShadow: `0 30px 80px rgba(0,0,0,0.45), 0 0 60px ${theme.glow}`,
+          }}
+        >
+          <div className="relative aspect-video bg-night">
+            <video
+              ref={videoRef}
+              className="h-full w-full bg-black object-contain"
+              playsInline
+              preload="auto"
+              controls={!showGate}
+              controlsList="nodownload"
+              onWaiting={() => setBuffering(true)}
+              onPlaying={() => setBuffering(false)}
+              onCanPlay={() => setBuffering(false)}
+              onStalled={() => setBuffering(true)}
+              onEnded={() => {
+                setShowGate(true);
+                setBuffering(false);
+              }}
+              onError={() => {
+                setShowGate(true);
+                setBuffering(false);
+                setError("שגיאה בטעינת הסרטון.");
+              }}
+            />
+
+            {showGate && (
+              <button
+                type="button"
+                onClick={startPlayback}
+                aria-label={`נגן את ${demo.title}`}
+                className="absolute inset-0 z-10 grid place-items-center"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={demo.clipPoster}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-night/70 via-night/25 to-transparent" />
+                <span
+                  className="relative z-10 grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern md:h-20 md:w-20"
+                  style={{ backgroundColor: demo.accent }}
+                >
+                  {buffering ? (
+                    <span className="h-7 w-7 animate-spin rounded-full border-2 border-night/30 border-t-night" />
+                  ) : (
+                    <>
                       <span
                         className="absolute inset-0 animate-pulse-ring rounded-full opacity-50"
                         style={{ backgroundColor: demo.accent }}
                       />
                       <span className="relative ps-1">▶</span>
-                    </span>
-                  </button>
-                )}
+                    </>
+                  )}
+                </span>
+              </button>
+            )}
 
-                {playing && buffering && (
-                  <div className="pointer-events-none absolute inset-0 grid place-items-center bg-night/25">
-                    <span className="h-10 w-10 animate-spin rounded-full border-2 border-cream/30 border-t-cream" />
-                  </div>
-                )}
-
-                {error && (
-                  <div className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
-                    <p className="rounded-full bg-night/80 px-4 py-2 text-sm text-cream backdrop-blur-sm">
-                      {error}
-                    </p>
-                  </div>
-                )}
+            {!showGate && buffering && (
+              <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-night/20">
+                <span className="h-10 w-10 animate-spin rounded-full border-2 border-cream/30 border-t-cream" />
               </div>
-            </div>
+            )}
 
-            <p className="mx-auto mt-5 max-w-xl text-center text-base leading-relaxed text-cream/75 md:text-lg">
-              {demo.description}
-            </p>
-          </motion.div>
+            {error && (
+              <div className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+                <p className="rounded-full bg-night/80 px-4 py-2 text-sm text-cream backdrop-blur-sm">
+                  {error}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.p
+            key={demo.id + "-desc"}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="mx-auto mt-5 max-w-xl text-center text-base leading-relaxed text-cream/75 md:text-lg"
+          >
+            {demo.description}
+          </motion.p>
         </AnimatePresence>
       </div>
     </section>
