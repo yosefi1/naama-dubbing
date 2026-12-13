@@ -1,12 +1,12 @@
 /**
- * Upload oversized demo MP4s to Vercel Blob (full quality, no re-encode).
+ * Upload web-quality demo MP4s to Vercel Blob.
+ *
+ * Prefer public/demos/web/*.mp4 (CRF 19 + faststart). Falls back to originals.
  *
  * Why CLI + --rw-token:
  * - @vercel/blob latest requires Node >= 20; this repo may run Node 18.
  * - .env.local often has VERCEL_OIDC_TOKEN without BLOB_STORE_ID, which breaks
  *   bare `vercel blob put`. Passing --rw-token avoids that mismatch.
- *
- * Prereqs: vercel login, linked project, Blob store, BLOB_READ_WRITE_TOKEN in .env.local
  *
  * Usage (from repo root):
  *   node scripts/upload-demos-to-blob.mjs
@@ -38,6 +38,14 @@ function loadEnvLocal() {
   return out;
 }
 
+function resolveLocal(name) {
+  const web = join(root, "public", "demos", "web", name);
+  if (existsSync(web)) return web;
+  const original = join(root, "public", "demos", name);
+  if (existsSync(original)) return original;
+  return null;
+}
+
 function main() {
   const env = loadEnvLocal();
   const rw = process.env.BLOB_READ_WRITE_TOKEN || env.BLOB_READ_WRITE_TOKEN;
@@ -53,13 +61,13 @@ function main() {
 
   const urls = {};
   for (const name of files) {
-    const local = join(root, "public", "demos", name);
-    if (!existsSync(local)) {
+    const local = resolveLocal(name);
+    if (!local) {
       console.warn("skip missing", name);
       continue;
     }
     const pathname = `demos/${name}`;
-    console.log("uploading", pathname, "...");
+    console.log("uploading", pathname, "from", local, "...");
     const result = spawnSync(
       "vercel",
       [
