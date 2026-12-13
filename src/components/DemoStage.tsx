@@ -75,7 +75,8 @@ const themes: Record<
 export function DemoStage() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [bgsReady, setBgsReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const demo = demos[index];
@@ -106,7 +107,8 @@ export function DemoStage() {
 
   const go = useCallback((dir: -1 | 1) => {
     setPlaying(false);
-    setLoading(false);
+    setBuffering(false);
+    setError(null);
     videoRef.current?.pause();
     setIndex((prev) => {
       const next = prev + dir;
@@ -127,28 +129,13 @@ export function DemoStage() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    setPlaying(false);
+    setBuffering(false);
+    setError(null);
     video.pause();
-    video.removeAttribute("src");
-    video.load();
     video.src = demo.videoSrc;
     video.load();
-    setPlaying(false);
-    setLoading(false);
   }, [index, demo.videoSrc]);
-
-  // Warm the next clip in the background (metadata only)
-  useEffect(() => {
-    const next = demos[index + 1];
-    if (!next) return;
-    const link = document.createElement("link");
-    link.rel = "prefetch";
-    link.as = "video";
-    link.href = next.videoSrc;
-    document.head.appendChild(link);
-    return () => {
-      link.remove();
-    };
-  }, [index]);
 
   const togglePlay = async () => {
     const video = videoRef.current;
@@ -157,38 +144,22 @@ export function DemoStage() {
     if (!video.paused) {
       video.pause();
       setPlaying(false);
+      setBuffering(false);
       return;
     }
 
-    setLoading(true);
+    setError(null);
+    setBuffering(true);
     try {
-      if (video.readyState < 2) {
-        await new Promise<void>((resolve, reject) => {
-          const onReady = () => {
-            cleanup();
-            resolve();
-          };
-          const onError = () => {
-            cleanup();
-            reject(new Error("video load failed"));
-          };
-          const cleanup = () => {
-            video.removeEventListener("canplay", onReady);
-            video.removeEventListener("loadeddata", onReady);
-            video.removeEventListener("error", onError);
-          };
-          video.addEventListener("canplay", onReady);
-          video.addEventListener("loadeddata", onReady);
-          video.addEventListener("error", onError);
-          video.load();
-        });
-      }
+      // Let the browser buffer & start — do not re-call load() or wait forever.
       await video.play();
       setPlaying(true);
-    } catch {
+    } catch (err) {
       setPlaying(false);
+      setError("לא הצלחנו לנגן את הקטע. נסי שוב.");
+      console.error("video.play failed", demo.videoSrc, err);
     } finally {
-      setLoading(false);
+      setBuffering(false);
     }
   };
 
@@ -236,6 +207,7 @@ export function DemoStage() {
 
       <PixieDust count={22} className="opacity-70" />
 
+      {/* RTL: next on the left (←), previous on the right (→) */}
       <button
         type="button"
         onClick={() => go(-1)}
@@ -247,7 +219,7 @@ export function DemoStage() {
             : "border-cream/30 bg-night/40 text-cream hover:border-gold hover:bg-night/60 hover:text-gold"
         }`}
       >
-        ›
+        →
       </button>
       <button
         type="button"
@@ -260,7 +232,7 @@ export function DemoStage() {
             : "border-cream/30 bg-night/40 text-cream hover:border-gold hover:bg-night/60 hover:text-gold"
         }`}
       >
-        ‹
+        ←
       </button>
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-5">
@@ -302,24 +274,38 @@ export function DemoStage() {
                   ref={videoRef}
                   className="h-full w-full object-cover"
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   controls={playing}
-                  onWaiting={() => setLoading(true)}
+                  poster={demo.clipPoster}
+                  onWaiting={() => setBuffering(true)}
                   onPlaying={() => {
-                    setLoading(false);
+                    setBuffering(false);
                     setPlaying(true);
+                    setError(null);
                   }}
+                  onCanPlay={() => setBuffering(false)}
                   onPlay={() => setPlaying(true)}
-                  onPause={() => setPlaying(false)}
-                  onEnded={() => setPlaying(false)}
+                  onPause={() => {
+                    setPlaying(false);
+                    setBuffering(false);
+                  }}
+                  onEnded={() => {
+                    setPlaying(false);
+                    setBuffering(false);
+                  }}
+                  onError={() => {
+                    setPlaying(false);
+                    setBuffering(false);
+                    setError("שגיאה בטעינת הסרטון.");
+                  }}
                 />
 
-                {(!playing || loading) && (
+                {/* Big play only when paused — never cover a playing video with the poster */}
+                {!playing && (
                   <button
                     type="button"
                     onClick={togglePlay}
-                    disabled={loading}
-                    aria-label={loading ? "טוען..." : `נגן את ${demo.title}`}
+                    aria-label={`נגן את ${demo.title}`}
                     className="absolute inset-0 grid place-items-center"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -333,24 +319,27 @@ export function DemoStage() {
                       className="relative z-10 grid h-16 w-16 place-items-center rounded-full text-2xl text-night shadow-lantern md:h-20 md:w-20"
                       style={{ backgroundColor: demo.accent }}
                     >
-                      {loading ? (
-                        <span className="h-7 w-7 animate-spin rounded-full border-2 border-night/30 border-t-night" />
-                      ) : (
-                        <>
-                          <span
-                            className="absolute inset-0 animate-pulse-ring rounded-full opacity-50"
-                            style={{ backgroundColor: demo.accent }}
-                          />
-                          <span className="relative ps-1">▶</span>
-                        </>
-                      )}
+                      <span
+                        className="absolute inset-0 animate-pulse-ring rounded-full opacity-50"
+                        style={{ backgroundColor: demo.accent }}
+                      />
+                      <span className="relative ps-1">▶</span>
                     </span>
-                    {loading && (
-                      <span className="absolute bottom-5 z-10 rounded-full bg-night/60 px-4 py-1.5 text-sm text-cream backdrop-blur-sm">
-                        טוען את הקטע...
-                      </span>
-                    )}
                   </button>
+                )}
+
+                {playing && buffering && (
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center bg-night/25">
+                    <span className="h-10 w-10 animate-spin rounded-full border-2 border-cream/30 border-t-cream" />
+                  </div>
+                )}
+
+                {error && (
+                  <div className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+                    <p className="rounded-full bg-night/80 px-4 py-2 text-sm text-cream backdrop-blur-sm">
+                      {error}
+                    </p>
+                  </div>
                 )}
               </div>
             </div>
